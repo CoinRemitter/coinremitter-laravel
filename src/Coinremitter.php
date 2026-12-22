@@ -3,7 +3,6 @@
 namespace Coinremitter;
 
 use Illuminate\Support\Facades\Http;
-use Coinremitter\Utils\RequestOption;
 
 class Coinremitter
 {
@@ -24,52 +23,59 @@ class Coinremitter
      * 
      * @var string of plugin version
      */
-    protected static $plugin_version = '1.0.1';
+    protected static $plugin_version = '1.0.2';
 
     /**
      * 
      * @var string of laravel version
      */
-    protected static $laravel_version;
+    protected $laravel_version;
 
     /**
      *
-     * @var array() credencials which will be send in header of api call.
+     * @var string coin short name for this client instance. E.g. BTC.
      */
-    protected static $credencials = [];
-    
+    protected $coin;
+
     /**
-     * 
+     *
+     * @var array credentials which will be sent in header of api call.
+     */
+    protected $credentials = [];
+
+    /**
+     *
      * @param string $coin_name - Pass coin short name. E.g. BTC for Bitcoin
+     *
+     * @throws \Exception if coin name is empty or not configured in config/coinremitter.php
      */
     public function __construct($coin_name = "")
     {
-        self::$laravel_version = app()->version();
-        
-        if ($coin_name == "") {
-            if (request()->coin)
-                $coin_name = request()->coin;
-            else
-                throw new \Exception("Coin name is not valid.");
+        $this->laravel_version = app()->version();
+
+        if (!is_string($coin_name) || trim($coin_name) === '') {
+            throw new \Exception("Coin name is not valid.");
         }
-        self::setCoinCredencials(strtoupper($coin_name));
+
+        $this->coin = strtoupper(trim($coin_name));
+        $this->setCoinCredentials($this->coin);
     }
 
 
     /**
-     * Set coin credencial for api call from config/coinremitter.php.
+     * Set coin credentials for api call from config/coinremitter.php.
      *
      * @param string $coin_name
      *
-     * @throws \Exception if coin credencial not set in config/coinremitter.php
-     * 
+     * @throws \Exception if coin credentials not set in config/coinremitter.php
+     *
      */
-    private function setCoinCredencials($coin_name)
+    private function setCoinCredentials($coin_name): void
     {
         $coins = config('coinremitter.coins');
         if (isset($coins[$coin_name])) {
-            self::$credencials['api_key'] = $coins[$coin_name]['api_key'];
-            self::$credencials['password'] = $coins[$coin_name]['password'];
+            $this->credentials['api_key'] = $coins[$coin_name]['api_key'] ?? null;
+            $this->credentials['password'] = $coins[$coin_name]['password'] ?? null;
         } else {
             throw new \Exception("Coin name is not valid.");
         }
@@ -80,7 +86,7 @@ class Coinremitter
      *
      * @return string wallet api route base url.
      */
-    private static function getWalletUrl(): string
+    private function getWalletUrl(): string
     {
         return self::$url . self::$version . '/wallet/';
     }
@@ -90,7 +96,7 @@ class Coinremitter
      *
      * @return string invoice api route base url.
      */
-    private static function getInvoiceUrl(): string
+    private function getInvoiceUrl(): string
     {
         return self::$url . self::$version . '/invoice/';
     }
@@ -100,7 +106,7 @@ class Coinremitter
      *
      * @return string rate api route base url.
      */
-    private static function getRateUrl(): string
+    private function getRateUrl(): string
     {
         return self::$url . self::$version . '/rate/';
     }
@@ -108,7 +114,7 @@ class Coinremitter
     /**
      * Creates a new wallet address.
      *
-     * @param array $param (optional) The parameters to send with the request. If empty, default parameters are used.
+     * @param array $param (optional) The parameters to send with the request.
      *              - `label` - (optional) A label to assign to the new address.
      * 
      * @return array The response contain the newly created address or an error message.
@@ -133,17 +139,17 @@ class Coinremitter
      *                  - `expire_on` - (string) Expiry date of address.
      *                  - `expire_on_timestamp` - (integer) Timestamp of expiry time.
      */
-    public static function createAddress($param = []): array
+    public function createAddress($param = []): array
     {
-        $url = self::getWalletUrl() . 'address/create';
-        $res = self::httpRequest($url, $param,'createAddress');
+        $url = $this->getWalletUrl() . 'address/create';
+        $res = $this->httpRequest($url, $param,'createAddress');
         return $res;
     }
 
     /**
      * Validate address.
      *
-     * @param array $param (optional) The parameters to send with the request. If empty, default parameters are used.
+     * @param array $param (optional) The parameters to send with the request.
      *              - `address` - (required) The address to validate.
      * 
      * @return array The response contain the validation status of the address.
@@ -151,17 +157,17 @@ class Coinremitter
      *             - `data` - (array) The data returned by the request. (if success is 'true')
      *                  - `status` - (boolean) The validation status of the address. Either 'true' or 'false'.
      */
-    public static function validateAddress($param = []): array
+    public function validateAddress($param = []): array
     {
-        $url = self::getWalletUrl() . 'address/validate';
-        $res = self::httpRequest($url, $param,'validateAddress');
+        $url = $this->getWalletUrl() . 'address/validate';
+        $res = $this->httpRequest($url, $param,'validateAddress');
         return $res;
     }
 
     /**
      * Estimate the cost of withdraw an amount.
      *
-     * @param array $param (optional) The parameters to send with the request. If empty, default parameters are used.
+     * @param array $param (optional) The parameters to send with the request.
      *              - `amount` - (required) Total amount which you want to send.
      *              - `address` - (optional) Address of in which you want to send amount
      *              - `withdrawal_speed` - (optional) The speed of withdrawal. Either 'priority', 'medium' or 'low'.Default speed take from your wallet settings.
@@ -175,17 +181,17 @@ class Coinremitter
      *                  - `total_amount` - (string) transaction_fee+processing_fee+amount. Amount to be deducted from wallet.
      *                  - `fees_structure` - (array) Fee structure.
      */
-    public static function estimateWithdraw($param = []): array
+    public function estimateWithdraw($param = []): array
     {
-        $url = self::getWalletUrl() . 'withdraw/estimate';
-        $res = self::httpRequest($url, $param,'estimateWithdraw');
+        $url = $this->getWalletUrl() . 'withdraw/estimate';
+        $res = $this->httpRequest($url, $param,'estimateWithdraw');
         return $res;
     }
 
     /**
      * Withdraw an amount from wallet.
      *
-     * @param array $param (optional) The parameters to send with the request. If empty, default parameters are used.
+     * @param array $param (optional) The parameters to send with the request.
      *              - `address` - (required) Address of in which you want to send amount
      *              - `amount` - (required) Total amount which you want to send.
      *              - `withdrawal_speed` - (optional) The speed of withdrawal. Either 'priority', 'medium' or 'low'.Default speed take from your wallet settings.
@@ -209,17 +215,17 @@ class Coinremitter
      *                  - `transaction_timestamp` - (integer) Timestamp of transaction created.
      *                  - `remaining_withdraw_limit_24h` - (string) Reamaining wallet withdrawal limit for 24 hour.
      */
-    public static function withdraw($param = []): array
+    public function withdraw($param = []): array
     {
-        $url = self::getWalletUrl() . 'withdraw';
-        $res = self::httpRequest($url, $param,'withdraw');
+        $url = $this->getWalletUrl() . 'withdraw';
+        $res = $this->httpRequest($url, $param,'withdraw');
         return $res;
     }
 
     /**
      * Get transaction details by transaction id.
      *
-     * @param array $param (optional) The parameters to send with the request. If empty, default parameters are used.
+     * @param array $param (optional) The parameters to send with the request.
      *              - `id` - (required) Unique id of your transaction. It is not blockchain transaction id. you will get this id from webhook data.
      * 
      * @return array The response contain the transaction details of the withdrawal.
@@ -243,17 +249,17 @@ class Coinremitter
      *                  - `date` - (string) Date and time of transaction.
      *                  - `transaction_timestamp` - (integer) Timestamp of transaction created.
      */
-    public static function getTransaction($param = []): array
+    public function getTransaction($param = []): array
     {
-        $url = self::getWalletUrl() . 'transaction';
-        $res = self::httpRequest($url, $param,'getTransaction');
+        $url = $this->getWalletUrl() . 'transaction';
+        $res = $this->httpRequest($url, $param,'getTransaction');
         return $res;
     }
 
     /**
      * Get transaction details by address.
      *
-     * @param array $param (optional) The parameters to send with the request. If empty, default parameters are used.
+     * @param array $param (optional) The parameters to send with the request.
      *              - `address` - (required) Address of which you want to get transaction details.
      * 
      * @return array The response contain the transaction details of the withdrawal.
@@ -284,10 +290,10 @@ class Coinremitter
      *                      - `date` - (string) Date and time of transaction.
      *                      - `transaction_timestamp` - (integer) Timestamp of transaction created.
      */
-    public static function getTransactionByAddress($param = []): array
+    public function getTransactionByAddress($param = []): array
     {
-        $url = self::getWalletUrl() . 'address/transactions';
-        $res = self::httpRequest($url, $param,'getTransactionByAddress');
+        $url = $this->getWalletUrl() . 'address/transactions';
+        $res = $this->httpRequest($url, $param,'getTransactionByAddress');
         return $res;
     }
 
@@ -311,17 +317,17 @@ class Coinremitter
      *                  - `minimum_deposit_amount` - (string) Minimum deposite amount for coin.Below this amount transaction is not accepted.
      *                  - `remaining_withdraw_limit_24h` - (string) Reamaining wallet widhrawal limit for 24 hour.
      */
-    public static function getBalance(): array
+    public function getBalance(): array
     {
-        $url = self::getWalletUrl() . 'balance';
-        $res = self::httpRequest($url, [],'getBalance');
+        $url = $this->getWalletUrl() . 'balance';
+        $res = $this->httpRequest($url, [],'getBalance');
         return $res;
     }
 
     /**
      * Create a new invoice.
      *
-     * @param array $param (optional) The parameters to send with the request. If empty, default parameters are used.
+     * @param array $param (optional) The parameters to send with the request.
      *              - `amount` - (required) Invoice Amount.
      *              - `name` - (Optional) It will display on invoice. Max 30 characters. It will display wallet name if this name is empty.
      *              - `email` - (Optional) It will display on invoice. Max 30 characters. It will display wallet name if this name is empty.
@@ -367,17 +373,17 @@ class Coinremitter
      *                  - `custom_data1` - (string) Custom data 1 set by you.
      *                  - `custom_data2` - (string) Custom data 2 set by you.
      */
-    public static function createInvoice($param = []): array
+    public function createInvoice($param = []): array
     {
-        $url = self::getInvoiceUrl() . 'create';
-        $res = self::httpRequest($url, $param,'createInvoice');
+        $url = $this->getInvoiceUrl() . 'create';
+        $res = $this->httpRequest($url, $param,'createInvoice');
         return $res;
     }
 
     /**
      * Get invoice details by invoice id.
      *
-     * @param array $param (optional) The parameters to send with the request. If empty, default parameters are used.
+     * @param array $param (optional) The parameters to send with the request.
      *              - `invoice_id` - (required) Unique id of invoice.
      * 
      * @return array The response contain the invoice details of the withdrawal.
@@ -413,17 +419,17 @@ class Coinremitter
      *                  - `custom_data1` - (string) Custom data 1 set by you.
      *                  - `custom_data2` - (string) Custom data 2 set by you.
      */
-    public static function getInvoice($param = []): array
+    public function getInvoice($param = []): array
     {
-        $url = self::getInvoiceUrl() . 'get';
-        $res = self::httpRequest($url, $param,'getInvoice');
+        $url = $this->getInvoiceUrl() . 'get';
+        $res = $this->httpRequest($url, $param,'getInvoice');
         return $res;
     }
 
     /**
      * Get fiat to crypto rate.
      *
-     * @param array $param (optional) The parameters to send with the request. If empty, default parameters are used.
+     * @param array $param (optional) The parameters to send with the request.
      *              - `fiat` - (required) Fiat Symbol.
      *              - `fiat_amount` - (required) Fiat Amount.
      *              - `crypto` - (optional) Crypto Symbol.
@@ -435,17 +441,17 @@ class Coinremitter
      *                  - `short_name` - (string) Short name of cryptocurrency.
      *                  - `name` - (string) Full name of crypto currency.
      */
-    public static function fiatToCryptoRate($param = []): array
+    public function fiatToCryptoRate($param = []): array
     {
-        $url = self::getRateUrl() . 'fiat-to-crypto';
-        $res = self::httpRequest($url, $param,'fiatToCryptoRate');
+        $url = $this->getRateUrl() . 'fiat-to-crypto';
+        $res = $this->httpRequest($url, $param,'fiatToCryptoRate');
         return $res;
     }
 
     /**
      * Get crypto to fiat rate.
      *
-     * @param array $param (optional) The parameters to send with the request. If empty, default parameters are used.
+     * @param array $param (optional) The parameters to send with the request.
      *              - `crypto` - (optional) Crypto Symbol.
      *              - `crypto_amount` - (required) Crypto Amount.
      *              - `fiat` - (required) Fiat Symbol.
@@ -457,10 +463,10 @@ class Coinremitter
      *                  - `currency` - (string) Full name of fiat currency. E.g. United States Dollar
      *                  - `amount` - (string) Crypto price of given fiat amount.
      */
-    public static function cryptoToFiatRate($param = []): array
+    public function cryptoToFiatRate($param = []): array
     {
-        $url = self::getRateUrl() . 'crypto-to-fiat';
-        $res = self::httpRequest($url, $param,'cryptoToFiatRate');
+        $url = $this->getRateUrl() . 'crypto-to-fiat';
+        $res = $this->httpRequest($url, $param,'cryptoToFiatRate');
         return $res;
     }
 
@@ -488,10 +494,10 @@ class Coinremitter
      *                          - `medium` - (array) Fees applicable for medium transaction speed.This contains above mentioned fields.
      *                          - `priority` - (array) Fees applicable for priority transaction speed.This contains above mentioned fields.
      */
-    public static function getSupportedCurrency(): array
+    public function getSupportedCurrency(): array
     {
-        $url = self::getRateUrl() . 'supported-currency';
-        $res = self::httpRequest($url, [],'getSupportedCurrency');
+        $url = $this->getRateUrl() . 'supported-currency';
+        $res = $this->httpRequest($url, [],'getSupportedCurrency');
         return $res;
     }
 
@@ -503,15 +509,15 @@ class Coinremitter
      * 
      * @throws \Exception if api key and password not set.
      */
-    private static function setRequestHeader($function): array
+    private function setRequestHeader($function): array
     {
-        $header['User-Agent'] = 'Laravel@' . self::$laravel_version . ', crplugin@' . self::$plugin_version;
+        $header['User-Agent'] = 'Laravel@' . $this->laravel_version . ', crplugin@' . self::$plugin_version;
         if (!in_array($function, ['fiatToCryptoRate', 'cryptoToFiatRate', 'getSupportedCurrency'])) {
-            if (!isset(self::$credencials['api_key']) || !isset(self::$credencials['password'])) {
+            if (empty($this->credentials['api_key']) || empty($this->credentials['password'])) {
                 throw new \Exception("Api key and password is required.");
             }
-            $header['X-Api-Key'] = self::$credencials['api_key'];
-            $header['X-Api-Password'] = self::$credencials['password'];
+            $header['X-Api-Key'] = $this->credentials['api_key'];
+            $header['X-Api-Password'] = $this->credentials['password'];
         }
         return $header;
     }
@@ -533,15 +539,27 @@ class Coinremitter
      *          
      *          
      */
-    private static function httpRequest($url, $post = [], $caller = ''): array
+    private function httpRequest($url, $post = [], $caller = ''): array
     {
-        if(empty($post)){
-            $post = RequestOption::setRequestParam($caller,$post);
-        }
-        $header = self::setRequestHeader($caller);
+        $header = $this->setRequestHeader($caller);
         try {
             $response = Http::withHeaders($header)->post($url, $post);
-            return $response->json();
+            try {
+                $data = $response->json();
+            } catch (\JsonException $ex) {
+                $data = null;
+            }
+
+            if (!is_array($data)) {
+                return [
+                    'success' => false,
+                    'error' => 'InvalidResponse',
+                    'error_code' => $response->status(),
+                    'msg' => 'Invalid or empty JSON response from API.',
+                ];
+            }
+
+            return $data;
         } catch (\Exception $ex) {
             throw $ex;
         }

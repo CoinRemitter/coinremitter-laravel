@@ -9,8 +9,8 @@ The Crypto Payment Processor acts as a mediator between merchants and customers,
 **If you want to use coinremitter API then refer this [api documentation](https://api.coinremitter.com/docs)**.
 
 ## Prerequisites
-- A minimum of PHP 7.2 upto 8.4.
-- Laravel Framework Installed.The plugin supports Laravel version 7.x upto 11.x
+- A minimum of PHP 7.2 upto 8.5.
+- Laravel Framework Installed.The plugin supports Laravel version 7.x upto 13.x
 - Make sure [Composer](https://getcomposer.org/) is installed globally. It is required to manage dependencies.
 
 ## Installation Guide
@@ -29,7 +29,7 @@ Add ```Coinremitter\CoinremiterServiceProvider::class``` line at the bottom in t
  ]
  ``` 
 
-**Register service provider for Laravel 11.x like below:**
+**Register service provider for Laravel 11.x and later like below:**
 - In `bootstrap/providers.php` Add ```Coinremitter\CoinremiterServiceProvider::class``` line in array
 
 **Publish the configuration file to the config folder using the following command:**
@@ -37,7 +37,7 @@ Add ```Coinremitter\CoinremiterServiceProvider::class``` line at the bottom in t
  php artisan vendor:publish --provider="Coinremitter\CoinremiterServiceProvider"
  ```
 
-**Set credentials of all coins which you want to use from coinremitter in config/coinremitter.php like this:**
+**Set credentials of all coins which you want to use via environment variables and reference them in `config/coinremitter.php` like this:**
 If this file does not exist then create and set configuration like this. [How to get API key and Password ?](https://blog.coinremitter.com/how-to-get-api-key-and-password-of-coinremitter-wallet/)
 
 > **_NOTE:_** Include specific coins in coinremitter.php that you wish to utilize in your system.
@@ -49,20 +49,30 @@ If this file does not exist then create and set configuration like this. [How to
 
         'coins' => [
             'BTC' => [
-                'api_key' => 'API_KEY_FROM_WEBSITE',
-                'password' => 'PASSWORD',
+                'api_key' => env('COINREMITTER_BTC_API_KEY'),
+                'password' => env('COINREMITTER_BTC_PASSWORD'),
             ],
             'LTC' => [
-                'api_key' => 'API_KEY_FROM_WEBSITE',
-                'password' => 'PASSWORD',
+                'api_key' => env('COINREMITTER_LTC_API_KEY'),
+                'password' => env('COINREMITTER_LTC_PASSWORD'),
             ],
             'ETH' => [
-                'api_key' => 'API_KEY_FROM_WEBSITE',
-                'password' => 'PASSWORD',
+                'api_key' => env('COINREMITTER_ETH_API_KEY'),
+                'password' => env('COINREMITTER_ETH_PASSWORD'),
             ],
         ],
     ];
  ```
+
+Add the corresponding variables to your `.env` file:
+```env
+COINREMITTER_BTC_API_KEY=your_btc_api_key
+COINREMITTER_BTC_PASSWORD=your_btc_password
+COINREMITTER_LTC_API_KEY=your_ltc_api_key
+COINREMITTER_LTC_PASSWORD=your_ltc_password
+COINREMITTER_ETH_API_KEY=your_eth_api_key
+COINREMITTER_ETH_PASSWORD=your_eth_password
+```
 
 ## Usage
 
